@@ -1,0 +1,44 @@
+name: Keep Render Service Warm
+
+concurrency:
+  group: render-warmup
+  cancel-in-progress: true
+
+on:
+  schedule:
+    - cron: "*/9 * * * *" # every 5 minutes
+  workflow_dispatch:
+
+jobs:
+  warmup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Warm dah-tyxc API
+        run: |
+          set -euxo pipefail
+          BASE_URL="https://dah-tyxc.onrender.com"
+          UA="render-warmup/1.0"
+          
+          echo "Starting warmup at $(date -u)"
+          
+          # Ping root endpoint - lightweight status check
+          echo "Pinging root endpoint..."
+          curl --max-time 45 --retry 2 --retry-delay 3 --retry-connrefused \
+               -H "User-Agent: $UA" \
+               -fsS "$BASE_URL/" -o /dev/null || echo "⚠️ Root endpoint failed"
+          
+          # Ping health check endpoint - very lightweight
+          echo "Pinging health check..."
+          curl --max-time 45 --retry 2 --retry-delay 3 --retry-connrefused \
+               -H "User-Agent: $UA" \
+               -fsS "$BASE_URL/api/auth/test" -o /dev/null || echo "⚠️ Health check failed"
+          
+          # Optional: Warm up Z-Library session (may take longer but keeps workers ready)
+          # Uncomment if you want to keep Z-Library sessions warm
+          # echo "Warming Z-Library session..."
+          # curl --max-time 90 --retry 1 --retry-delay 5 \
+          #      -H "User-Agent: $UA" \
+          #      -fsS "$BASE_URL/api/books/zlibrary/warmup" -o /dev/null || echo "⚠️ Z-Library warmup failed (non-critical)"
+          
+          echo "✅ Warmup completed at $(date -u)"
